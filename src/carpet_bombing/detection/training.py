@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 
@@ -39,3 +43,39 @@ def train_model(
     )
     model.fit(train_df[feature_cols], train_df[target_col])
     return model
+
+
+def build_models(random_state: int = 42) -> dict[str, object]:
+    return {
+        "random_forest": RandomForestClassifier(
+            n_estimators=200,
+            class_weight="balanced",
+            random_state=random_state,
+            n_jobs=-1,
+        ),
+        "logistic_regression": make_pipeline(
+            StandardScaler(),
+            LogisticRegression(
+                class_weight="balanced",
+                max_iter=1000,
+                random_state=random_state,
+            ),
+        ),
+        "decision_tree": DecisionTreeClassifier(
+            max_depth=6,
+            class_weight="balanced",
+            random_state=random_state,
+        ),
+    }
+
+
+def train_models(
+    train_df: pd.DataFrame,
+    feature_cols: list[str] | None = None,
+    target_col: str = TARGET_COLUMN,
+) -> dict[str, object]:
+    feature_cols = feature_cols or FEATURE_COLUMNS
+    models = build_models()
+    for model in models.values():
+        model.fit(train_df[feature_cols], train_df[target_col])
+    return models

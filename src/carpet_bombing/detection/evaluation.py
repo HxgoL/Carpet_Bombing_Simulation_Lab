@@ -37,6 +37,61 @@ def evaluate_model(
     return metrics
 
 
+def evaluate_models(
+    models: dict[str, object],
+    test_df: pd.DataFrame,
+    feature_cols: list[str] | None = None,
+    target_col: str = TARGET_COLUMN,
+) -> pd.DataFrame:
+    feature_cols = feature_cols or FEATURE_COLUMNS
+    rows = []
+
+    for name, model in models.items():
+        y_true = test_df[target_col]
+        y_pred = model.predict(test_df[feature_cols])
+        rows.append(
+            {
+                "model": name,
+                "accuracy": accuracy_score(y_true, y_pred),
+                "precision": precision_score(y_true, y_pred, zero_division=0),
+                "recall": recall_score(y_true, y_pred, zero_division=0),
+                "f1_score": f1_score(y_true, y_pred, zero_division=0),
+            }
+        )
+
+    results = pd.DataFrame(rows).sort_values("f1_score", ascending=False)
+    print("model comparison:")
+    print(results.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+    return results
+
+
+def evaluate_by_window_size(
+    model,
+    test_df: pd.DataFrame,
+    feature_cols: list[str] | None = None,
+    target_col: str = TARGET_COLUMN,
+) -> pd.DataFrame:
+    feature_cols = feature_cols or FEATURE_COLUMNS
+    rows = []
+
+    for window_size, window_df in test_df.groupby("window_size_seconds"):
+        y_true = window_df[target_col]
+        y_pred = model.predict(window_df[feature_cols])
+        rows.append(
+            {
+                "window_size_seconds": window_size,
+                "precision": precision_score(y_true, y_pred, zero_division=0),
+                "recall": recall_score(y_true, y_pred, zero_division=0),
+                "f1_score": f1_score(y_true, y_pred, zero_division=0),
+            }
+        )
+
+    results = pd.DataFrame(rows).sort_values("window_size_seconds")
+    print("random forest by window size:")
+    print(results.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+    return results
+
+
 def print_feature_importances(model, feature_cols: list[str] | None = None) -> None:
     feature_cols = feature_cols or FEATURE_COLUMNS
     importances = pd.DataFrame(
