@@ -12,6 +12,7 @@ __pycache__/
 *.pyd
 *.egg-info/
 .python-version
+**/poetry-cache/
 
 # Build and packaging
 build/

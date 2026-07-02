@@ -79,6 +79,7 @@ all : exécute successivement normal, single_target et carpet
 
 ```text
 simulation_v5_3/
+├── main.py                   point d'entrée général
 ├── domain/                   modèles et règles métier
 ├── config/                   valeurs par défaut et factory
 ├── application/              orchestration indépendante des backends
@@ -88,7 +89,6 @@ simulation_v5_3/
 │   └── docker/               construction de l'image FastAPI
 ├── presentation/             arguments CLI et assemblage des dépendances
 ├── services/fastapi_server/  service embarqué dans les victimes Docker
-├── topology/                 point d'entrée historique
 ├── experiments/              captures PCAP automatisées
 └── traffic_generator/        générateurs de trafic existants
 ```
@@ -125,6 +125,16 @@ Backend Containernet :
 - Docker fonctionnel ;
 - Open vSwitch.
 
+Le paquet Ubuntu `mininet` ne suffit pas pour le backend Containernet. Installer
+les dépendances Python réseau optionnelles dans l'environnement Poetry :
+
+```bash
+poetry install --with netlab
+```
+
+Le groupe `netlab` installe le fork Containernet qui expose
+`mininet.net.Containernet`.
+
 Le backend Containernet construit automatiquement l'image suivante si elle
 n'existe pas localement :
 
@@ -132,7 +142,7 @@ n'existe pas localement :
 carpet-bombing-fastapi-v5-3:latest
 ```
 
-## Lancer la topologie
+## Lancer la simulation
 
 Les commandes suivantes doivent être exécutées depuis la racine du dépôt.
 
@@ -143,29 +153,36 @@ Poetry utilisateur :
 
 ```bash
 VENV_PYTHON="$(poetry env info --executable)"
+unset PYTHONPATH
+```
+
+Le fichier à lancer est le point d'entrée général :
+
+```text
+src/carpet_bombing/simulations/simulation_v5_3/main.py
 ```
 
 ### Mininet interactif
 
 ```bash
-sudo -E "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/topology/advanced_tclink_topology.py \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
+  src/carpet_bombing/simulations/simulation_v5_3/main.py \
   --backend mininet
 ```
 
 ### Containernet interactif
 
 ```bash
-sudo -E "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/topology/advanced_tclink_topology.py \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
+  src/carpet_bombing/simulations/simulation_v5_3/main.py \
   --backend containernet
 ```
 
 ### Scénario Mininet automatique
 
 ```bash
-sudo -E "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/topology/advanced_tclink_topology.py \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
+  src/carpet_bombing/simulations/simulation_v5_3/main.py \
   --backend mininet \
   --auto-scenario carpet \
   --duration 45 \
@@ -179,8 +196,8 @@ sudo -E "$VENV_PYTHON" \
 ### Scénario Containernet automatique
 
 ```bash
-sudo -E "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/topology/advanced_tclink_topology.py \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
+  src/carpet_bombing/simulations/simulation_v5_3/main.py \
   --backend containernet \
   --auto-scenario carpet \
   --duration 45 \
@@ -254,7 +271,7 @@ ainsi fonctionner sans connaître Docker.
 ### Tous les scénarios avec Mininet
 
 ```bash
-sudo -E "$VENV_PYTHON" \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
   src/carpet_bombing/simulations/simulation_v5_3/experiments/run_v5_experiment.py \
   --backend mininet \
   --scenario all
@@ -263,7 +280,7 @@ sudo -E "$VENV_PYTHON" \
 ### Capture carpet avec Containernet
 
 ```bash
-sudo -E "$VENV_PYTHON" \
+sudo env PATH="$PATH" "$VENV_PYTHON" \
   src/carpet_bombing/simulations/simulation_v5_3/experiments/run_v5_experiment.py \
   --backend containernet \
   --scenario carpet \

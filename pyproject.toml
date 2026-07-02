@@ -42,6 +42,7 @@ markers = [
 optional = true
 
 [tool.poetry.group.netlab.dependencies]
+mininet = {git = "https://github.com/containernet/containernet.git"}
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

@@ -65,7 +65,7 @@ def parse_args() -> argparse.Namespace:
     """Analyse les arguments fournis par l'utilisateur."""
 
     parser = argparse.ArgumentParser(
-        description="Run the V5.3 Mininet or Containernet topology."
+        description="Run the V5.3 Mininet or Containernet simulation."
     )
 
     parser.add_argument(

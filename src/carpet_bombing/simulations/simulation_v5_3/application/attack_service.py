@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -77,7 +78,7 @@ class AttackService:
             destination_flag, destination_value = destination
 
             arguments = [
-                "python3",
+                sys.executable,
                 str(self._config.scripts.attack_generator),
                 destination_flag,
                 destination_value,

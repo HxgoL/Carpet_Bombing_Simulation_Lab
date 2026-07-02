@@ -2,13 +2,14 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = Path(__file__).resolve().parents[5]
 LABELS_FILE = BASE_DIR / "experiments" / "labels_v5.json"
-TOPOLOGY_FILE = BASE_DIR / "topology" / "advanced_tclink_topology.py"
+SIMULATION_ENTRYPOINT = BASE_DIR / "main.py"
 PCAP_DIR = BASE_DIR / "pcaps"
 CAPTURE_FILTER = (
     "net 10.0.0.0/24 or net 10.0.1.0/24 "
@@ -122,8 +123,8 @@ def capture_scenario(scenario, labels, args):
         CAPTURE_FILTER,
     ]
     topology_command = [
-        "python3",
-        str(TOPOLOGY_FILE),
+        sys.executable,
+        str(SIMULATION_ENTRYPOINT),
         "--backend",
         args.backend,
         "--auto-scenario",

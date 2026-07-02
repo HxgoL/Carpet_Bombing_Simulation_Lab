@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from carpet_bombing.simulations.simulation_v5_3.application.ports import (
@@ -41,7 +42,7 @@ class TrafficService:
             self._process_runner.start(
                 victim.name,
                 [
-                    "python3",
+                    _python_executable(victim),
                     str(self._config.scripts.packet_receiver),
                 ],
                 log_file=Path(
@@ -86,7 +87,7 @@ class TrafficService:
         self._process_runner.start(
             victim.name,
             [
-                "python3",
+                _python_executable(victim),
                 str(self._config.scripts.normal_traffic),
                 "--peers",
                 peers,
@@ -99,3 +100,12 @@ class TrafficService:
                 f"/tmp/{victim.name}_normal_traffic_v5.log"
             ),
         )
+
+
+def _python_executable(victim: VictimSpec) -> str:
+    """Retourne l'interpréteur adapté au type d'hôte."""
+
+    if victim.is_containerized:
+        return "python3"
+
+    return sys.executable
