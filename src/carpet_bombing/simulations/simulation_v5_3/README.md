@@ -25,6 +25,7 @@ logique des scénarios.
 - variation du TTL et rotation des IP sources simulées ;
 - victimes actives et adresses inactives dans la plage ciblée ;
 - victimes Docker FastAPI avec le backend Containernet ;
+- monitoring integre au niveau des hotes et du prefixe victime ;
 - génération automatisée de captures PCAP.
 
 Les IP sources simulées utilisent uniquement des plages réservées aux exemples
@@ -61,6 +62,43 @@ Les 20 victimes actives sont réparties de manière non uniforme entre
 `10.0.0.1` et `10.0.0.80`. Les autres adresses restent inactives mais peuvent
 être ciblées par le carpet bombing.
 
+## Monitoring
+
+La simulation demarre automatiquement deux niveaux de monitoring apres la
+configuration des interfaces et des routes, puis avant le trafic normal :
+
+```text
+monitoring hotes   : processus lances dans les victimes monitorees
+monitoring prefixe : processus lance sur gw, interface gw-eth0
+```
+
+Le monitoring hote collecte par fenetre :
+
+- debit RX/TX ;
+- nombre de connexions TCP/UDP visibles ;
+- sources observees ;
+- distribution protocolaire ;
+- utilisation CPU et memoire.
+
+Le monitoring prefixe collecte sur `10.0.0.0/24` :
+
+- debit total vers le prefixe ;
+- nombre de destinations distinctes ;
+- dispersion des destinations ;
+- entropie de destination ;
+- fan-out moyen et maximal.
+
+Les resultats sont ecrits en JSONL dans `/tmp` :
+
+```text
+/tmp/hX_host_monitor_v5_3.jsonl
+/tmp/gw_prefix_monitor_v5_3.jsonl
+```
+
+Les hotes monitorés sont declares dans `config/topology_defaults.py` via
+`MONITORED_ACTIVE_VICTIM_IPS`. Les autres victimes restent actives mais ne
+lancent pas de monitor hote.
+
 ## Scénarios
 
 ```text
@@ -89,6 +127,7 @@ simulation_v5_3/
 │   └── docker/               construction de l'image FastAPI
 ├── presentation/             arguments CLI et assemblage des dépendances
 ├── services/fastapi_server/  service embarqué dans les victimes Docker
+├── monitoring/               collecteurs hotes et prefixe
 ├── experiments/              captures PCAP automatisées
 └── traffic_generator/        générateurs de trafic existants
 ```
@@ -102,7 +141,8 @@ Les deux backends réutilisent les mêmes :
 - routes ;
 - services applicatifs ;
 - scénarios ;
-- scripts de `traffic_generator/`.
+- scripts de `traffic_generator/` ;
+- configuration et scripts de `monitoring/`.
 
 ## Prérequis
 
@@ -112,6 +152,7 @@ Prérequis communs :
 - Python 3.12 ;
 - privilèges root ;
 - `tcpdump` pour les captures ;
+- `scapy` pour le sniffing des monitors et la generation du trafic ;
 - outils réseau Linux nécessaires à Mininet.
 
 Backend Mininet :
@@ -134,6 +175,33 @@ poetry install --with netlab
 
 Le groupe `netlab` installe le fork Containernet qui expose
 `mininet.net.Containernet`.
+
+Verifier ensuite que l'interpreteur Poetry importe bien Containernet, et non le
+paquet Ubuntu `mininet` seul :
+
+```bash
+VENV_PYTHON="$(poetry env info --executable)"
+"$VENV_PYTHON" - <<'PY'
+import sys
+import mininet.net as net
+
+print(sys.executable)
+print(net.__file__)
+from mininet.net import Containernet
+print("Containernet OK")
+PY
+```
+
+Si `net.__file__` pointe vers `/usr/lib/python3/dist-packages/mininet/net.py`
+et que l'import `Containernet` echoue, l'environnement lance le Mininet systeme
+au lieu du fork Containernet. Reinstaller alors l'environnement Poetry avec le
+groupe `netlab`, puis recreer `VENV_PYTHON` avant de relancer avec `sudo env`.
+
+```bash
+poetry env remove --all
+poetry install --with netlab
+VENV_PYTHON="$(poetry env info --executable)"
+```
 
 Le backend Containernet construit automatiquement l'image suivante si elle
 n'existe pas localement :

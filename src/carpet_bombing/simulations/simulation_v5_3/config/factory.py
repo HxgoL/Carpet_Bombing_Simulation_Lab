@@ -33,14 +33,24 @@ from carpet_bombing.simulations.simulation_v5_3.config.topology_defaults import 
     ACTIVE_VICTIM_IPS,
     ATTACKER_DEFINITIONS,
     CORE_LINK_DEFINITIONS,
+    MONITORING_SAMPLE_INTERVAL_SECONDS,
+    MONITORED_ACTIVE_VICTIM_IPS,
+    PREFIX_MONITOR_INTERFACE,
+    PREFIX_MONITOR_NODE,
     ROUTE_DEFINITIONS,
     ROUTER_NAMES,
     SWITCH_NAMES,
+    TARGET_PREFIX,
 )
 from carpet_bombing.simulations.simulation_v5_3.domain.attack_models import (
     AttackProtocol,
     AttackSettings,
     FragmentMode,
+)
+from carpet_bombing.simulations.simulation_v5_3.domain.monitoring_models import (
+    HostMonitorSpec,
+    MonitoringConfig,
+    PrefixMonitorSpec,
 )
 from carpet_bombing.simulations.simulation_v5_3.domain.scenario_models import (
     ScenarioName,
@@ -68,6 +78,7 @@ BackendName = Literal["mininet", "containernet"]
 
 SIMULATION_ROOT = Path(__file__).resolve().parents[1]
 TRAFFIC_GENERATOR_ROOT = SIMULATION_ROOT / "traffic_generator"
+MONITORING_ROOT = SIMULATION_ROOT / "monitoring"
 
 
 def build_simulation_config(
@@ -88,6 +99,7 @@ def build_simulation_config(
 
     attackers = _build_attackers()
     victims = _build_victims(backend)
+    monitoring = _build_monitoring_config(victims)
 
     links = (
         *(LinkSpec(**definition) for definition in CORE_LINK_DEFINITIONS),
@@ -125,6 +137,7 @@ def build_simulation_config(
         switches=tuple(SwitchSpec(name) for name in SWITCH_NAMES),
         links=links,
         routes=routes,
+        monitoring=monitoring,
         attack=AttackSettings(
             duration_seconds=attack_duration_seconds,
             packets_per_second=packets_per_second,
@@ -149,6 +162,8 @@ def build_simulation_config(
             attack_generator=(
                 TRAFFIC_GENERATOR_ROOT / "advanced_carpet_bombing_attack.py"
             ),
+            host_monitor=MONITORING_ROOT / "host_monitor.py",
+            prefix_monitor=MONITORING_ROOT / "prefix_monitor.py",
         ),
         single_target_ip=SINGLE_TARGET_IP,
         victim_gateway=VICTIM_GATEWAY,
@@ -188,8 +203,44 @@ def _build_victims(backend: BackendName) -> tuple[VictimSpec, ...]:
             ip_cidr=f"{ip_address}/24",
             gateway=VICTIM_GATEWAY,
             switch_name=VICTIM_SWITCH_NAME,
+            monitored=ip_address in MONITORED_ACTIVE_VICTIM_IPS,
             container=container,
             service=service,
         )
         for index, ip_address in enumerate(ACTIVE_VICTIM_IPS, start=1)
     )
+
+
+def _build_monitoring_config(
+    victims: tuple[VictimSpec, ...],
+) -> MonitoringConfig:
+    """Construit la configuration de monitoring des hotes et du prefixe."""
+
+    return MonitoringConfig(
+        host_monitors=tuple(
+            HostMonitorSpec(
+                node_name=victim.name,
+                ip_address=_ip_without_prefix(victim.ip_cidr),
+                interface=f"{victim.name}-eth0",
+                output_file=Path(
+                    f"/tmp/{victim.name}_host_monitor_v5_3.jsonl"
+                ),
+                sample_interval_seconds=MONITORING_SAMPLE_INTERVAL_SECONDS,
+            )
+            for victim in victims
+            if victim.monitored
+        ),
+        prefix_monitor=PrefixMonitorSpec(
+            node_name=PREFIX_MONITOR_NODE,
+            interface=PREFIX_MONITOR_INTERFACE,
+            target_prefix=TARGET_PREFIX,
+            output_file=Path("/tmp/gw_prefix_monitor_v5_3.jsonl"),
+            window_seconds=MONITORING_SAMPLE_INTERVAL_SECONDS,
+        ),
+    )
+
+
+def _ip_without_prefix(ip_cidr: str) -> str:
+    """Retourne uniquement l'adresse IP depuis une notation CIDR."""
+
+    return ip_cidr.split("/", maxsplit=1)[0]

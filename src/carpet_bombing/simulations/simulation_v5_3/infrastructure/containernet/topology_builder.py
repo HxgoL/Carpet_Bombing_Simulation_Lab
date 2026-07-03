@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from mininet.link import TCLink
-from mininet.net import Containernet
 from mininet.node import OVSBridge
 
 from carpet_bombing.simulations.simulation_v5_3.domain.simulation_models import (
@@ -14,6 +13,9 @@ from carpet_bombing.simulations.simulation_v5_3.domain.simulation_models import 
 from carpet_bombing.simulations.simulation_v5_3.domain.topology_models import (
     LinkSpec,
     VictimSpec,
+)
+from carpet_bombing.simulations.simulation_v5_3.infrastructure.containernet.availability import (
+    load_containernet_class,
 )
 from carpet_bombing.simulations.simulation_v5_3.infrastructure.containernet.docker_host import (
     build_add_docker_options,
@@ -43,10 +45,11 @@ class ContainernetTopologyBuilder:
                 + ", ".join(non_containerized)
             )
 
-    def build(self) -> Containernet:
+    def build(self) -> Any:
         """Construit et retourne un réseau Containernet non démarré."""
 
-        network = Containernet(
+        containernet_class = load_containernet_class()
+        network = containernet_class(
             controller=None,
             switch=OVSBridge,
             link=TCLink,
@@ -60,19 +63,19 @@ class ContainernetTopologyBuilder:
 
         return network
 
-    def _add_switches(self, network: Containernet) -> None:
+    def _add_switches(self, network: Any) -> None:
         """Ajoute tous les switchs à la topologie."""
 
         for switch in self._config.switches:
             network.addSwitch(switch.name)
 
-    def _add_routers(self, network: Containernet) -> None:
+    def _add_routers(self, network: Any) -> None:
         """Ajoute les routeurs Linux non conteneurisés."""
 
         for router in self._config.routers:
             network.addHost(router.name, cls=LinuxRouter, ip=None)
 
-    def _add_attackers(self, network: Containernet) -> None:
+    def _add_attackers(self, network: Any) -> None:
         """Ajoute les attaquants comme hôtes réseau classiques."""
 
         for attacker in self._config.attackers:
@@ -82,10 +85,11 @@ class ContainernetTopologyBuilder:
                 defaultRoute=f"via {attacker.gateway}",
             )
 
-    def _add_victims(self, network: Containernet) -> None:
+    def _add_victims(self, network: Any) -> None:
         """Ajoute les victimes sous forme de conteneurs Docker."""
 
         traffic_generator_root = self._config.scripts.normal_traffic.parent
+        monitoring_root = self._config.scripts.host_monitor.parent
 
         for victim in self._config.victims:
             network.addDocker(
@@ -95,16 +99,17 @@ class ContainernetTopologyBuilder:
                 **build_add_docker_options(
                     victim,
                     traffic_generator_root=traffic_generator_root,
+                    monitoring_root=monitoring_root,
                 ),
             )
 
-    def _add_links(self, network: Containernet) -> None:
+    def _add_links(self, network: Any) -> None:
         """Ajoute tous les liens décrits dans la configuration."""
 
         for link in self._config.links:
             self._add_link(network, link)
 
-    def _add_link(self, network: Containernet, link: LinkSpec) -> None:
+    def _add_link(self, network: Any, link: LinkSpec) -> None:
         """Convertit un ``LinkSpec`` en appel ``addLink``."""
 
         options: dict[str, Any] = {}

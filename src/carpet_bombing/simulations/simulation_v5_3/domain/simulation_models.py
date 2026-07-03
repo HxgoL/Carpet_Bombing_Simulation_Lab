@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .attack_models import AttackSettings
+from .monitoring_models import MonitoringConfig
 from .scenario_models import ScenarioSettings
 from .topology_models import (
     AttackerSpec,
@@ -22,6 +23,8 @@ class ScriptPaths:
     normal_traffic: Path
     packet_receiver: Path
     attack_generator: Path
+    host_monitor: Path
+    prefix_monitor: Path
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class SimulationConfig:
     switches: tuple[SwitchSpec, ...]
     links: tuple[LinkSpec, ...]
     routes: tuple[RouteSpec, ...]
+    monitoring: MonitoringConfig
 
     attack: AttackSettings
     scenario: ScenarioSettings
@@ -75,3 +79,16 @@ class SimulationConfig:
         for route in self.routes:
             if route.node_name not in node_names:
                 raise ValueError(f"Route references an unknown node: {route}")
+
+        for monitor in self.monitoring.host_monitors:
+            if monitor.node_name not in node_names:
+                raise ValueError(
+                    f"Host monitor references an unknown node: {monitor}"
+                )
+
+        prefix_monitor = self.monitoring.prefix_monitor
+        if prefix_monitor.node_name not in node_names:
+            raise ValueError(
+                "Prefix monitor references an unknown node: "
+                f"{prefix_monitor}"
+            )

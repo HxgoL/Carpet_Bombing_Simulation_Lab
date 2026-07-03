@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import shlex
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
-from mininet.net import Containernet
 from mininet.node import Node
 
 
 class ContainernetCommandRunner:
     """Exécute des commandes courtes dans les hôtes et conteneurs."""
 
-    def __init__(self, network: Containernet) -> None:
+    def __init__(self, network: Any) -> None:
         """Conserve une référence vers le réseau Containernet."""
 
         self._network = network
@@ -33,7 +32,7 @@ class ContainernetCommandRunner:
 class ContainernetProcessRunner:
     """Lance et arrête des processus dans les hôtes et conteneurs."""
 
-    def __init__(self, network: Containernet) -> None:
+    def __init__(self, network: Any) -> None:
         """Conserve une référence vers le réseau Containernet."""
 
         self._network = network

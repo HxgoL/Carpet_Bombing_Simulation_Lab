@@ -30,6 +30,7 @@ class VictimSpec:
     ip_cidr: str
     gateway: str
     switch_name: str
+    monitored: bool = False
 
     container: ContainerSpec | None = None
     service: ServiceSpec | None = None

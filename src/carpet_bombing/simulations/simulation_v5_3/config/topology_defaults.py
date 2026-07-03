@@ -220,3 +220,29 @@ ROUTE_DEFINITIONS = (
         "gateway": "10.10.3.1",
     },
 )
+
+# Configuration de monitoring.
+MONITORED_ACTIVE_VICTIM_IPS = (
+    "10.0.0.1",
+    "10.0.0.2",
+    "10.0.0.3",
+    "10.0.0.4",
+    "10.0.0.5",
+    "10.0.0.8",
+    "10.0.0.13",
+    "10.0.0.19",
+    "10.0.0.21",
+    "10.0.0.34",
+    "10.0.0.41",
+)
+
+UNMONITORED_ACTIVE_VICTIM_IPS = tuple(
+    ip_address
+    for ip_address in ACTIVE_VICTIM_IPS
+    if ip_address not in MONITORED_ACTIVE_VICTIM_IPS
+)
+
+TARGET_PREFIX = "10.0.0.0/24"
+PREFIX_MONITOR_NODE = "gw"
+PREFIX_MONITOR_INTERFACE = "gw-eth0"
+MONITORING_SAMPLE_INTERVAL_SECONDS = 1.0

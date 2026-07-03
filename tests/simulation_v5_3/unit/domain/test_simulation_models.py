@@ -8,6 +8,11 @@ import pytest
 from carpet_bombing.simulations.simulation_v5_3.domain.attack_models import (
     AttackSettings,
 )
+from carpet_bombing.simulations.simulation_v5_3.domain.monitoring_models import (
+    HostMonitorSpec,
+    MonitoringConfig,
+    PrefixMonitorSpec,
+)
 from carpet_bombing.simulations.simulation_v5_3.domain.scenario_models import (
     ScenarioSettings,
 )
@@ -45,9 +50,33 @@ def build_valid_config() -> SimulationConfig:
         switches=(SwitchSpec("s1"), SwitchSpec("s2")),
         links=(LinkSpec("a1", "s1"), LinkSpec("h1", "s2")),
         routes=(),
+        monitoring=MonitoringConfig(
+            host_monitors=(
+                HostMonitorSpec(
+                    "h1",
+                    "10.0.0.1",
+                    "h1-eth0",
+                    Path("/tmp/h1_host_monitor.jsonl"),
+                    1.0,
+                ),
+            ),
+            prefix_monitor=PrefixMonitorSpec(
+                "r1",
+                "r1-eth0",
+                "10.0.0.0/24",
+                Path("/tmp/prefix_monitor.jsonl"),
+                1.0,
+            ),
+        ),
         attack=AttackSettings(30, 120, "mixed", "manual"),
         scenario=ScenarioSettings("carpet", 45, 5),
-        scripts=ScriptPaths(Path("normal.py"), Path("receiver.py"), Path("attack.py")),
+        scripts=ScriptPaths(
+            Path("normal.py"),
+            Path("receiver.py"),
+            Path("attack.py"),
+            Path("host_monitor.py"),
+            Path("prefix_monitor.py"),
+        ),
         single_target_ip="10.0.0.1",
         victim_gateway="10.0.0.254",
     )

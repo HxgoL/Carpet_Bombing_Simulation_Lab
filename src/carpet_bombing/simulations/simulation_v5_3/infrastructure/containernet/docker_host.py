@@ -15,6 +15,7 @@ def build_add_docker_options(
     victim: VictimSpec,
     *,
     traffic_generator_root: Path,
+    monitoring_root: Path | None = None,
 ) -> dict[str, Any]:
     """Construit les options techniques nécessaires à ``addDocker``.
 
@@ -28,15 +29,25 @@ def build_add_docker_options(
             f"Victim {victim.name!r} has no container specification."
         )
 
+    volumes = [
+        _read_only_volume(
+            traffic_generator_root.resolve(),
+            traffic_generator_root.resolve(),
+        ),
+    ]
+
+    if monitoring_root is not None:
+        volumes.append(
+            _read_only_volume(
+                monitoring_root.resolve(),
+                monitoring_root.resolve(),
+            )
+        )
+
     options: dict[str, Any] = {
         "dimage": victim.container.image,
         "environment": dict(victim.container.environment),
-        "volumes": [
-            _read_only_volume(
-                traffic_generator_root.resolve(),
-                traffic_generator_root.resolve(),
-            )
-        ],
+        "volumes": volumes,
         # Scapy utilise des sockets brutes pour produire le trafic normal.
         "cap_add": ["NET_RAW"],
     }
@@ -52,7 +63,7 @@ def _read_only_volume(host_path: Path, container_path: Path) -> str:
 
     if not host_path.is_dir():
         raise ValueError(
-            f"Traffic generator directory does not exist: {host_path}"
+            f"Script directory does not exist: {host_path}"
         )
 
     return f"{host_path}:{container_path}:ro"

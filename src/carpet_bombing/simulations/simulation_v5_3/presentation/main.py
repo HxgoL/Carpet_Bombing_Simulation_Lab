@@ -13,6 +13,9 @@ from carpet_bombing.simulations.simulation_v5_3.application.attack_service impor
 from carpet_bombing.simulations.simulation_v5_3.application.interface_configurator import (
     InterfaceConfigurator,
 )
+from carpet_bombing.simulations.simulation_v5_3.application.monitoring_service import (
+    MonitoringService,
+)
 from carpet_bombing.simulations.simulation_v5_3.application.ports import (
     CommandRunner,
     ProcessRunner,
@@ -52,6 +55,10 @@ from carpet_bombing.simulations.simulation_v5_3.infrastructure.docker.docker_pat
 )
 from carpet_bombing.simulations.simulation_v5_3.infrastructure.docker.image_builder import (
     ensure_image,
+)
+from carpet_bombing.simulations.simulation_v5_3.infrastructure.containernet.availability import (
+    ContainernetUnavailableError,
+    load_containernet_class,
 )
 from carpet_bombing.simulations.simulation_v5_3.infrastructure.system_clock import (
     SystemClock,
@@ -121,6 +128,7 @@ def main() -> None:
 
     interface_configurator = InterfaceConfigurator(command_runner)
     route_configurator = RouteConfigurator(command_runner)
+    monitoring_service = MonitoringService(config, process_runner)
     traffic_service = TrafficService(config, process_runner)
     attack_service = AttackService(config, process_runner)
     scenario_runner = ScenarioRunner(config, attack_service, clock)
@@ -131,6 +139,7 @@ def main() -> None:
         network=network,
         interface_configurator=interface_configurator,
         route_configurator=route_configurator,
+        monitoring_service=monitoring_service,
         traffic_service=traffic_service,
         attack_service=attack_service,
         scenario_runner=scenario_runner,
@@ -160,6 +169,11 @@ def _build_backend(
         from carpet_bombing.simulations.simulation_v5_3.infrastructure.containernet.topology_builder import (
             ContainernetTopologyBuilder,
         )
+
+        try:
+            load_containernet_class()
+        except ContainernetUnavailableError as exc:
+            raise SystemExit(str(exc)) from None
 
         ensure_image(FASTAPI_IMAGE, FASTAPI_DOCKER_CONTEXT)
         network = ContainernetTopologyBuilder(config).build()
