@@ -1,236 +1,77 @@
 # Simulation V5.3
 
-La simulation V5.3 est un laboratoire réseau destiné à l'étude du carpet
-bombing DDoS, de sa caractérisation et de sa détection.
-
-Elle propose la même topologie et les mêmes scénarios avec deux backends :
+Laboratoire local Mininet/Containernet pour simuler du carpet bombing DDoS.
+La topologie V5.3 actuelle est volontairement simple.
 
 ```text
-mininet      : victimes classiques dans des namespaces réseau
-containernet : victimes Docker exécutant un serveur FastAPI
+replay_host -> gw -> s3 -> h1..h50
 ```
-
-Le backend Mininet reste le choix par défaut. Le backend Containernet permet
-d'ajouter progressivement des services applicatifs réalistes sans modifier la
-logique des scénarios.
-
-## Fonctionnalités
-
-- topologie multi-routeurs avec routage statique ;
-- lien limité vers le réseau des victimes avec `TCLink` ;
-- trafic normal conservé pendant les attaques ;
-- attaques single-target et carpet bombing ;
-- protocoles ICMP, UDP, TCP SYN, DNS amplification simulée et trafic mixte ;
-- fragmentation IP configurable ;
-- variation du TTL et rotation des IP sources simulées ;
-- victimes actives et adresses inactives dans la plage ciblée ;
-- victimes Docker FastAPI avec le backend Containernet ;
-- monitoring integre au niveau des hotes et du prefixe victime ;
-- génération automatisée de captures PCAP.
-
-Les IP sources simulées utilisent uniquement des plages réservées aux exemples
-et aux tests. Cette simulation doit rester dans un environnement de laboratoire.
 
 ## Topologie
 
-```text
-a1, a2 -> s1 -> r1
-                    \
-                     r_core -> gw -> s3 -> victimes
-                    /
-a3, a4 -> s2 -> r2
-```
+- `replay_host` : machine attaquante et hote de replay dataset.
+- `gw` : gateway Linux routee entre le reseau attaquant et le reseau victimes.
+- `s3` : switch cote victimes.
+- `h1..h50` : victimes configurables depuis `config/topology_defaults.py`.
 
-Réseaux utilisés :
+Reseaux :
 
 ```text
-attaquants groupe 1 : 10.0.1.0/24
-attaquants groupe 2 : 10.0.2.0/24
-liens inter-routeurs : 10.10.0.0/16
-victimes              : 10.0.0.0/24
+attaquant : 10.0.1.0/24
+victimes  : 10.0.0.0/24
+gateway attaquant : 10.0.1.254
+gateway victimes  : 10.0.0.254
 ```
 
-Le lien `gw -> s3` est limité par défaut à :
+Interfaces importantes :
 
 ```text
-bande passante : 5 Mbit/s
-délai          : 10 ms
-perte          : 0 %
+gw-eth0 : cote replay_host
+gw-eth1 : cote victimes, capture principale
+hX-eth0 : capture optionnelle sur victime
 ```
 
-Les 20 victimes actives sont réparties de manière non uniforme entre
-`10.0.0.1` et `10.0.0.80`. Les autres adresses restent inactives mais peuvent
-être ciblées par le carpet bombing.
+La config actuelle cree 50 victimes et choisit 15 victimes monitorees avec une
+seed fixe (`MONITORED_VICTIM_RANDOM_SEED = 53`) pour garder des executions
+reproductibles.
 
-## Monitoring
+## Prerequis
 
-La simulation demarre automatiquement deux niveaux de monitoring apres la
-configuration des interfaces et des routes, puis avant le trafic normal :
+- Linux avec privileges root.
+- Python 3.12.
+- Mininet pour le backend `mininet`.
+- Containernet, Docker et Open vSwitch pour le backend `containernet`.
+- `tcpdump` pour les captures.
+- `scapy` pour le trafic et le monitoring.
 
-```text
-monitoring hotes   : processus lances dans les victimes monitorees
-monitoring prefixe : processus lance sur gw, interface gw-eth0
-```
-
-Le monitoring hote collecte par fenetre :
-
-- debit RX/TX ;
-- nombre de connexions TCP/UDP visibles ;
-- sources observees ;
-- distribution protocolaire ;
-- utilisation CPU et memoire.
-
-Le monitoring prefixe collecte sur `10.0.0.0/24` :
-
-- debit total vers le prefixe ;
-- nombre de destinations distinctes ;
-- dispersion des destinations ;
-- entropie de destination ;
-- fan-out moyen et maximal.
-
-Les resultats sont ecrits en JSONL dans `/tmp` :
-
-```text
-/tmp/hX_host_monitor_v5_3.jsonl
-/tmp/gw_prefix_monitor_v5_3.jsonl
-```
-
-Les hotes monitorés sont declares dans `config/topology_defaults.py` via
-`MONITORED_ACTIVE_VICTIM_IPS`. Les autres victimes restent actives mais ne
-lancent pas de monitor hote.
-
-## Scénarios
-
-```text
-normal        : trafic normal uniquement
-single_target : trafic normal + DDoS concentré sur 10.0.0.1
-carpet        : trafic normal + attaque distribuée sur 10.0.0.1-10.0.0.80
-```
-
-Le runner d'expériences accepte aussi :
-
-```text
-all : exécute successivement normal, single_target et carpet
-```
-
-## Architecture
-
-```text
-simulation_v5_3/
-├── main.py                   point d'entrée général
-├── domain/                   modèles et règles métier
-├── config/                   valeurs par défaut et factory
-├── application/              orchestration indépendante des backends
-├── infrastructure/
-│   ├── mininet/              adaptateurs Mininet
-│   ├── containernet/         adaptateurs Containernet
-│   └── docker/               construction de l'image FastAPI
-├── presentation/             arguments CLI et assemblage des dépendances
-├── services/fastapi_server/  service embarqué dans les victimes Docker
-├── monitoring/               collecteurs hotes et prefixe
-├── experiments/              captures PCAP automatisées
-└── traffic_generator/        générateurs de trafic existants
-```
-
-Les couches `domain/` et `application/` ne dépendent ni de Mininet, ni de
-Containernet, ni de Docker, ni de FastAPI.
-
-Les deux backends réutilisent les mêmes :
-
-- `SimulationConfig` ;
-- routes ;
-- services applicatifs ;
-- scénarios ;
-- scripts de `traffic_generator/` ;
-- configuration et scripts de `monitoring/`.
-
-## Prérequis
-
-Prérequis communs :
-
-- Linux ;
-- Python 3.12 ;
-- privilèges root ;
-- `tcpdump` pour les captures ;
-- `scapy` pour le sniffing des monitors et la generation du trafic ;
-- outils réseau Linux nécessaires à Mininet.
-
-Backend Mininet :
-
-- Mininet ;
-- Open vSwitch.
-
-Backend Containernet :
-
-- Containernet ;
-- Docker fonctionnel ;
-- Open vSwitch.
-
-Le paquet Ubuntu `mininet` ne suffit pas pour le backend Containernet. Installer
-les dépendances Python réseau optionnelles dans l'environnement Poetry :
+Installation Python conseillee :
 
 ```bash
 poetry install --with netlab
 ```
 
-Le groupe `netlab` installe le fork Containernet qui expose
-`mininet.net.Containernet`.
-
-Verifier ensuite que l'interpreteur Poetry importe bien Containernet, et non le
-paquet Ubuntu `mininet` seul :
+Pour l'injection dataset CSV/Excel, prevoir aussi :
 
 ```bash
-VENV_PYTHON="$(poetry env info --executable)"
-"$VENV_PYTHON" - <<'PY'
-import sys
-import mininet.net as net
-
-print(sys.executable)
-print(net.__file__)
-from mininet.net import Containernet
-print("Containernet OK")
-PY
+poetry add scapy pyyaml pandas openpyxl
 ```
 
-Si `net.__file__` pointe vers `/usr/lib/python3/dist-packages/mininet/net.py`
-et que l'import `Containernet` echoue, l'environnement lance le Mininet systeme
-au lieu du fork Containernet. Reinstaller alors l'environnement Poetry avec le
-groupe `netlab`, puis recreer `VENV_PYTHON` avant de relancer avec `sudo env`.
+Pour le replay PCAP natif :
 
 ```bash
-poetry env remove --all
-poetry install --with netlab
-VENV_PYTHON="$(poetry env info --executable)"
+sudo apt install tcpreplay
 ```
 
-Le backend Containernet construit automatiquement l'image suivante si elle
-n'existe pas localement :
+## Lancement
 
-```text
-carpet-bombing-fastapi-v5-3:latest
-```
-
-## Lancer la simulation
-
-Les commandes suivantes doivent être exécutées depuis la racine du dépôt.
-
-Mininet et Containernet nécessitent les privilèges root. Ne pas utiliser
-`sudo poetry run`, car Poetry chercherait ou créerait alors un environnement
-virtuel appartenant à root. Récupérer plutôt l'interpréteur de l'environnement
-Poetry utilisateur :
+Depuis la racine du depot :
 
 ```bash
 VENV_PYTHON="$(poetry env info --executable)"
 unset PYTHONPATH
 ```
 
-Le fichier à lancer est le point d'entrée général :
-
-```text
-src/carpet_bombing/simulations/simulation_v5_3/main.py
-```
-
-### Mininet interactif
+Mininet interactif :
 
 ```bash
 sudo env PATH="$PATH" "$VENV_PYTHON" \
@@ -238,7 +79,7 @@ sudo env PATH="$PATH" "$VENV_PYTHON" \
   --backend mininet
 ```
 
-### Containernet interactif
+Containernet interactif :
 
 ```bash
 sudo env PATH="$PATH" "$VENV_PYTHON" \
@@ -246,7 +87,7 @@ sudo env PATH="$PATH" "$VENV_PYTHON" \
   --backend containernet
 ```
 
-### Scénario Mininet automatique
+Scenario carpet automatique :
 
 ```bash
 sudo env PATH="$PATH" "$VENV_PYTHON" \
@@ -261,172 +102,104 @@ sudo env PATH="$PATH" "$VENV_PYTHON" \
   --fragment-mode manual
 ```
 
-### Scénario Containernet automatique
+## Captures
 
-```bash
-sudo env PATH="$PATH" "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/main.py \
-  --backend containernet \
-  --auto-scenario carpet \
-  --duration 45 \
-  --attack-duration 30 \
-  --warmup 5
-```
-
-## Options principales
+Capture principale sur la gateway cote victimes :
 
 ```text
---backend          mininet | containernet
---auto-scenario    normal | single_target | carpet
---duration         durée totale du scénario en secondes
---attack-duration  durée transmise au générateur d'attaque
---warmup           trafic normal avant le début de l'attaque
---pps              paquets d'attaque par seconde et par attaquant
---protocol         icmp | udp | tcp_syn | dns_amp | mixed
---fragment-mode    manual | auto | none
+gw tcpdump -i gw-eth1 -w /tmp/gw_victims_v5_3.pcap
 ```
 
-## Commandes interactives
-
-Les commandes personnalisées suivantes sont disponibles dans la CLI :
+Capture optionnelle sur une victime :
 
 ```text
-start_single_target_attack
-start_carpet_attack
-stop_attack
+h1 tcpdump -i h1-eth0 -w /tmp/h1_v5_3.pcap
 ```
 
-Exemples de commandes réseau :
+Commandes utiles dans la CLI :
 
 ```text
-a1 traceroute -n 10.0.0.1
+replay_host ping -c 3 10.0.0.1
+replay_host traceroute -n 10.0.0.1
 gw tc -s qdisc show dev gw-eth1
 h1 ip route
 ```
 
-## Victimes Docker FastAPI
+## Injection Dataset
 
-Avec le backend Containernet, chaque victime est un conteneur Docker exécutant
-un serveur FastAPI sur le port `8000`.
-
-Endpoints disponibles :
+Le script attendu est :
 
 ```text
-GET /health
-GET /workload/light
-GET /workload/cpu?duration_ms=50
-GET /metrics
+traffic_generator/dataset_injection.py
 ```
 
-Exemples depuis la CLI Containernet :
+Verifier d'abord qu'il existe dans la version locale. S'il n'existe pas encore,
+ajouter ce module avant d'utiliser les commandes ci-dessous.
+
+Lancement depuis la CLI Mininet/Containernet :
 
 ```text
-a1 curl http://10.0.0.1:8000/health
-a1 curl http://10.0.0.1:8000/workload/light
-a1 curl "http://10.0.0.1:8000/workload/cpu?duration_ms=100"
-a1 curl http://10.0.0.1:8000/metrics
+gw tcpdump -i gw-eth1 -w /tmp/gw_dataset_v5_3.pcap &
+replay_host python3 src/carpet_bombing/simulations/simulation_v5_3/traffic_generator/dataset_injection.py --config src/carpet_bombing/simulations/simulation_v5_3/config/dataset_injection.yaml
 ```
 
-`/workload/cpu` accepte une durée comprise entre `1` et `1000` millisecondes.
-Les métriques sont conservées en mémoire dans chaque conteneur.
+Exemple YAML complet :
 
-Les scripts de `traffic_generator/` sont montés en lecture seule dans les
-victimes Docker au même chemin absolu que sur l'hôte. `TrafficService` peut
-ainsi fonctionner sans connaître Docker.
+```yaml
+dataset:
+  mode: csv
+  path: D:/Cours/EIDD/S8/Stage/DataSets/DataSet1/test_features.csv
 
-## Lancer les captures
+traffic:
+  interface: replay_host-eth0
+  victim_prefix: 10.0.0.0/24
+  victim_gateway: 10.0.0.254
+  victim_count: 50
 
-### Tous les scénarios avec Mininet
+  spoof_sources: true
+  source_pool: 192.0.2.10-192.0.2.250
 
-```bash
-sudo env PATH="$PATH" "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/experiments/run_v5_experiment.py \
-  --backend mininet \
-  --scenario all
+  pps: 100
+  max_packets: 1000
+  preserve_timing: false
+  speedup: 10.0
+
+  default_src_ip: 10.0.1.1
+  default_src_port: 40000
+  default_dst_port: 8000
+  default_protocol: udp
+  max_payload_bytes: 1200
+
+  use_tcpreplay: true
+  rewrite_pcap: false
+
+mapping:
+  path: src/carpet_bombing/simulations/simulation_v5_3/datasets/ip_mapping_v5_3.json
 ```
 
-### Capture carpet avec Containernet
+Pour un PCAP :
 
-```bash
-sudo env PATH="$PATH" "$VENV_PYTHON" \
-  src/carpet_bombing/simulations/simulation_v5_3/experiments/run_v5_experiment.py \
-  --backend containernet \
-  --scenario carpet \
-  --duration 45 \
-  --attack-duration 30 \
-  --warmup 5 \
-  --pps 120 \
-  --protocol mixed \
-  --fragment-mode manual
+```yaml
+dataset:
+  mode: pcap
+  path: D:/Cours/EIDD/S8/Stage/DataSets/example.pcap
 ```
 
-Les captures sont écrites dans :
+Le module dataset doit :
 
-```text
-simulation_v5_3/pcaps/
-```
+- utiliser `tcpreplay` en mode PCAP si disponible ;
+- lire CSV/Excel avec les colonnes `timestamp`, `ip.src`, `ip.dst`, `protocol`,
+  ports, `length`, `label` si presentes ;
+- generer les paquets avec Scapy ;
+- reecrire les destinations vers `10.0.0.1..10.0.0.50` ;
+- optionnellement changer les IP sources depuis `source_pool` ;
+- conserver `original_ip -> mininet_ip` dans le JSON de mapping.
 
-## Générateur d'attaque
+## Nettoyage
 
-Le générateur avancé reste :
-
-```text
-traffic_generator/advanced_carpet_bombing_attack.py
-```
-
-Modes de fragmentation :
-
-```text
-manual : fragmentation volontaire avec Scapy
-auto   : délégation éventuelle à la pile réseau
-none   : aucune fragmentation volontaire
-```
-
-Plages de sources simulées :
-
-```text
-192.0.2.0/24
-198.51.100.0/24
-203.0.113.0/24
-198.18.0.0/15
-```
-
-## Tests
-
-Lancer les tests de la simulation V5.3 :
-
-```bash
-poetry run pytest tests/simulation_v5_3 -v
-```
-
-Lancer tous les tests du dépôt :
-
-```bash
-poetry run pytest
-```
-
-Les futurs tests nécessitant réellement Containernet, Docker et les privilèges
-root doivent utiliser le marqueur :
-
-```python
-@pytest.mark.containernet
-```
-
-## Nettoyage après une interruption
-
-Quitter normalement la CLI avec `exit` permet à la simulation de supprimer ses
-ressources. Après une interruption brutale, nettoyer Mininet puis les éventuels
-conteneurs Containernet restants :
+Apres une interruption :
 
 ```bash
 sudo mn -c
 docker ps -aq --filter name=mn. | xargs -r docker rm -f
 ```
-
-## Limites actuelles
-
-- les métriques FastAPI sont uniquement conservées en mémoire ;
-- les processus sont arrêtés avec `pkill -f` plutôt qu'avec des PID suivis ;
-- le backend Containernet nécessite une machine Linux configurée avec Docker ;
-- la construction et l'exécution réelles de Containernet ne sont pas
-  vérifiables depuis un environnement Windows sans Docker et Containernet.
