@@ -1,4 +1,4 @@
-"""Figure 02: attack packet distribution across destination IPs."""
+"""Figure 02: compare attack load per target destination."""
 
 from __future__ import annotations
 
@@ -17,68 +17,57 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-DEFAULT_INPUT = Path("data/processed/packet_level_carpet_bombing.csv")
+DEFAULT_INPUT_DIR = Path("data/processed/dataset_carpet_bombing")
 DEFAULT_OUTPUT = Path("docs/figures/pcap_dataset/02_attack_packets_by_destination.png")
 
 
-def load_attack_distribution(input_csv: Path) -> pd.DataFrame:
-    columns = ["label", "dst_ip", "dst_host_index", "is_target_prefix_dst"]
-    packets = pd.read_csv(input_csv, usecols=columns)
-    attack = packets[
-        (packets["label"] == "CARPET_BOMBING")
-        & (packets["is_target_prefix_dst"] == True)  # noqa: E712
-    ].copy()
+def load_distribution_summary(input_dir: Path) -> pd.DataFrame:
+    rows = []
+    for path in sorted(input_dir.glob("*_packets.csv")):
+        frame = pd.read_csv(
+            path,
+            usecols=["dataset_variant", "protocol_scenario", "target_count", "label", "dst_ip", "is_target_destination"],
+        )
+        attack = frame[(frame["label"] == "CARPET_BOMBING") & (frame["is_target_destination"] == True)]  # noqa: E712
+        per_destination = attack.groupby("dst_ip", observed=True).size()
+        rows.append(
+            {
+                "dataset_variant": frame["dataset_variant"].iloc[0],
+                "protocol_scenario": frame["protocol_scenario"].iloc[0],
+                "target_count": int(frame["target_count"].iloc[0]),
+                "min_packets": int(per_destination.min()),
+                "mean_packets": float(per_destination.mean()),
+                "max_packets": int(per_destination.max()),
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["protocol_scenario", "target_count"])
 
-    distribution = (
-        attack.groupby(["dst_host_index", "dst_ip"], observed=True)
-        .size()
-        .reset_index(name="packet_count")
-        .sort_values("dst_host_index")
-    )
-    distribution["dst_host_index"] = distribution["dst_host_index"].astype(int)
-    return distribution
 
-
-def plot_attack_distribution(distribution: pd.DataFrame, output: Path) -> None:
+def plot_distribution_summary(summary: pd.DataFrame, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
+    colors = {"UDP": "#D62728", "HTTP": "#1F77B4"}
+    markers = {"UDP": "o", "HTTP": "s"}
 
-    min_count = int(distribution["packet_count"].min())
-    max_count = int(distribution["packet_count"].max())
-    destination_count = int(distribution["dst_ip"].nunique())
-    total_packets = int(distribution["packet_count"].sum())
+    fig, ax = plt.subplots(figsize=(10, 5), constrained_layout=True)
+    for protocol, group in summary.groupby("protocol_scenario", observed=True):
+        group = group.sort_values("target_count")
+        ax.plot(
+            group["target_count"],
+            group["mean_packets"],
+            color=colors.get(protocol, "#333333"),
+            marker=markers.get(protocol, "o"),
+            markersize=7,
+            linewidth=2.2,
+            label=protocol,
+        )
+        ax.fill_between(group["target_count"], group["min_packets"], group["max_packets"], color=colors[protocol], alpha=0.16)
 
-    fig, ax = plt.subplots(figsize=(13, 5), constrained_layout=True)
-    ax.bar(
-        distribution["dst_host_index"],
-        distribution["packet_count"],
-        color="#D62728",
-        alpha=0.82,
-        width=0.9,
-        label="Paquets d'attaque",
-    )
-    ax.axhline(min_count, color="#222222", linestyle="--", linewidth=1, alpha=0.75, label=f"Min = {min_count}")
-    ax.axhline(max_count, color="#555555", linestyle=":", linewidth=1.2, alpha=0.85, label=f"Max = {max_count}")
-
-    ax.text(
-        0.99,
-        0.93,
-        f"{total_packets:,} paquets UDP\n{destination_count} destinations\nécart max = {max_count - min_count} paquet",
-        transform=ax.transAxes,
-        ha="right",
-        va="top",
-        fontsize=10,
-        bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "edgecolor": "#DDDDDD", "alpha": 0.92},
-    )
-
-    ax.set_title("Répartition des paquets d'attaque par destination")
-    ax.set_xlabel("Adresse destination dans le préfixe 198.51.100.0/24")
-    ax.set_ylabel("Nombre de paquets")
-    ax.set_xlim(0, 255)
-    ax.set_ylim(0, max_count * 1.18)
-    ax.set_xticks([1, 32, 64, 96, 128, 160, 192, 224, 254])
-    ax.set_xticklabels([f".{value}" for value in [1, 32, 64, 96, 128, 160, 192, 224, 254]])
-    ax.grid(True, axis="y", alpha=0.25)
-    ax.legend(loc="upper left")
+    ax.set_title("Comparaison de la charge par destination attaquée")
+    ax.set_xlabel("Nombre de destinations attaquées")
+    ax.set_ylabel("Paquets d'attaque par destination")
+    ax.set_xticks([50, 100, 200])
+    ax.grid(True, alpha=0.25)
+    ax.legend(title="Scénario")
 
     fig.savefig(output, dpi=300)
     fig.savefig(output.with_suffix(".pdf"))
@@ -86,16 +75,17 @@ def plot_attack_distribution(distribution: pd.DataFrame, output: Path) -> None:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate Figure 02: attack packets by destination.")
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT, help="Packet-level CSV.")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output PNG path.")
+    parser = argparse.ArgumentParser(description="Generate Figure 02: target load comparison.")
+    parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT_DIR)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     return parser
 
 
 def main() -> None:
     args = build_arg_parser().parse_args()
-    distribution = load_attack_distribution(args.input)
-    plot_attack_distribution(distribution, args.output)
+    summary = load_distribution_summary(args.input_dir)
+    plot_distribution_summary(summary, args.output)
+    print(summary.to_string(index=False))
     print(f"Wrote {args.output}")
     print(f"Wrote {args.output.with_suffix('.pdf')}")
 

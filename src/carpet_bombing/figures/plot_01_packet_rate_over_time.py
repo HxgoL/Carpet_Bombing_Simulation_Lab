@@ -1,4 +1,4 @@
-"""Figure 01: packet rate over time for the packet-level dataset."""
+"""Figure 01: compare attack packet rate over time across dataset variants."""
 
 from __future__ import annotations
 
@@ -17,59 +17,67 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-DEFAULT_INPUT = Path("data/processed/packet_level_carpet_bombing.csv")
+DEFAULT_INPUT_DIR = Path("data/processed/dataset_carpet_bombing")
 DEFAULT_OUTPUT = Path("docs/figures/pcap_dataset/01_packets_per_second_timeline.png")
 
 
-def load_packets(input_csv: Path) -> pd.DataFrame:
-    columns = ["relative_time_seconds", "label"]
-    packets = pd.read_csv(input_csv, usecols=columns)
-    return packets
+def load_packet_rates(input_dir: Path, bin_seconds: float) -> pd.DataFrame:
+    rows = []
+    for path in sorted(input_dir.glob("*_packets.csv")):
+        frame = pd.read_csv(
+            path,
+            usecols=["dataset_variant", "protocol_scenario", "target_count", "label", "relative_time_seconds"],
+        )
+        attack = frame[frame["label"] == "CARPET_BOMBING"].copy()
+        attack_start = float(attack["relative_time_seconds"].min())
+        attack["time_since_attack_start"] = attack["relative_time_seconds"] - attack_start
+        attack["time_bin"] = (attack["time_since_attack_start"] // bin_seconds) * bin_seconds
+        counts = attack.groupby("time_bin", observed=True).size()
+
+        for time_bin, packet_count in counts.items():
+            rows.append(
+                {
+                    "dataset_variant": frame["dataset_variant"].iloc[0],
+                    "protocol_scenario": frame["protocol_scenario"].iloc[0],
+                    "target_count": int(frame["target_count"].iloc[0]),
+                    "time_bin": float(time_bin),
+                    "packet_count": int(packet_count),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
-def packet_rate(packets: pd.DataFrame, bin_seconds: float) -> pd.DataFrame:
-    rate_source = packets.copy()
-    rate_source["time_bin"] = (rate_source["relative_time_seconds"] // bin_seconds) * bin_seconds
-    counts = rate_source.groupby("time_bin", observed=True).size()
-
-    end = float(rate_source["time_bin"].max())
-    full_index = pd.Index(
-        [round(value, 10) for value in pd.Series(range(int(end // bin_seconds) + 1)) * bin_seconds],
-        name="time_bin",
-    )
-    counts = counts.reindex(full_index, fill_value=0)
-
-    return pd.DataFrame(
-        {
-            "time_bin": counts.index.astype(float),
-            "packet_count": counts.to_numpy(),
-        }
-    )
-
-
-def plot_packet_rate(packets: pd.DataFrame, output: Path, bin_seconds: float) -> None:
+def plot_packet_rates(rates: pd.DataFrame, output: Path, bin_seconds: float) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    attack_start = float(packets.loc[packets["label"] == "CARPET_BOMBING", "relative_time_seconds"].min())
-    rate = packet_rate(packets, bin_seconds)
+    colors = {50: "#2CA02C", 100: "#1F77B4", 200: "#D62728"}
+    linestyles = {50: "-", 100: "--", 200: ":"}
+    markers = {50: "o", 100: "s", 200: "^"}
+    marker_offsets = {50: 0, 100: 1, 200: 2}
 
-    fig, ax = plt.subplots(figsize=(12, 5), constrained_layout=True)
-    ax.plot(
-        rate["time_bin"],
-        rate["packet_count"],
-        color="#D62728",
-        marker="o",
-        markersize=4.5,
-        linewidth=2,
-        label=f"Paquets / {bin_seconds:g}s",
-    )
-    ax.fill_between(rate["time_bin"], rate["packet_count"], color="#D62728", alpha=0.16)
-    ax.axvline(attack_start, color="#222222", linestyle="--", linewidth=1.2, label="Début attaque")
-    ax.set_title("Évolution du débit de paquets dans le temps")
-    ax.set_xlabel("Temps depuis le début de la capture (s)")
-    ax.set_ylabel(f"Paquets / {bin_seconds:g}s")
-    ax.set_yscale("symlog", linthresh=1)
-    ax.grid(True, alpha=0.25)
-    ax.legend(loc="upper left")
+    fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(13, 5), constrained_layout=True)
+    for ax, protocol in zip(axes, ["UDP", "HTTP"], strict=True):
+        protocol_rates = rates[rates["protocol_scenario"] == protocol]
+        for target_count, group in protocol_rates.groupby("target_count", observed=True):
+            group = group.sort_values("time_bin")
+            ax.plot(
+                group["time_bin"],
+                group["packet_count"],
+                color=colors.get(int(target_count), "#333333"),
+                linestyle=linestyles.get(int(target_count), "-"),
+                linewidth=2.2,
+                marker=markers.get(int(target_count), "o"),
+                markersize=5,
+                markevery=(marker_offsets.get(int(target_count), 0), 8),
+                label=f"{int(target_count)} destinations",
+            )
+        ax.set_title(protocol)
+        ax.set_xlabel("Temps depuis le début de l'attaque (s)")
+        ax.set_yscale("symlog", linthresh=1)
+        ax.grid(True, alpha=0.25)
+        ax.legend(loc="upper right")
+
+    axes[0].set_ylabel(f"Paquets d'attaque / {bin_seconds:g}s")
+    fig.suptitle("Évolution du débit de paquets d'attaque par variante")
 
     fig.savefig(output, dpi=300)
     fig.savefig(output.with_suffix(".pdf"))
@@ -77,17 +85,17 @@ def plot_packet_rate(packets: pd.DataFrame, output: Path, bin_seconds: float) ->
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate Figure 01: packet rate over time.")
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT, help="Packet-level CSV.")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output PNG path.")
-    parser.add_argument("--bin-seconds", type=float, default=60.0, help="Aggregation bin size in seconds.")
+    parser = argparse.ArgumentParser(description="Generate Figure 01: packet-rate comparison.")
+    parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT_DIR)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--bin-seconds", type=float, default=1.0)
     return parser
 
 
 def main() -> None:
     args = build_arg_parser().parse_args()
-    packets = load_packets(args.input)
-    plot_packet_rate(packets, args.output, args.bin_seconds)
+    rates = load_packet_rates(args.input_dir, args.bin_seconds)
+    plot_packet_rates(rates, args.output, args.bin_seconds)
     print(f"Wrote {args.output}")
     print(f"Wrote {args.output.with_suffix('.pdf')}")
 

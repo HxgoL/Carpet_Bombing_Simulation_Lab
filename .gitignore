@@ -50,6 +50,8 @@ poetry.toml
 *.pcapng
 *.csv
 *.log
+data/
+handoff_doha/
 
 # Results
 results/
