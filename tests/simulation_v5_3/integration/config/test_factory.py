@@ -16,6 +16,12 @@ def test_builds_complete_default_configuration() -> None:
     assert [attacker.name for attacker in config.attackers] == ["replay_host"]
     assert [router.name for router in config.routers] == ["gw"]
     assert [switch.name for switch in config.switches] == ["s_attack", "s3"]
+    assert any(
+        link.left_node == "replay_host"
+        and link.left_interface == "rh-eth0"
+        and link.left_ip_cidr == "10.0.1.1/24"
+        for link in config.links
+    )
 
     assert len(config.victims) == 50
     assert config.victims[0].ip_cidr == "10.0.0.1/24"

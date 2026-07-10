@@ -65,7 +65,9 @@ class MininetInteractiveCli:
         """Affiche les commandes spécifiques disponibles."""
 
         print("\nCommandes de test :")
-        print("  a1 traceroute 10.0.0.1")
+        print("  nodes")
+        print("  replay_host ping -c 3 10.0.0.1")
+        print("  replay_host traceroute -n 10.0.0.1")
         print("  start_single_target_attack")
         print("  start_carpet_attack")
         print("  stop_attack")

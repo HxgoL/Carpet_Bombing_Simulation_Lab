@@ -50,7 +50,7 @@ def load_injection_config(path: Path) -> InjectionConfig:
             path=_resolve_path(base_dir, dataset["path"]),
         ),
         traffic=TrafficConfig(
-            interface=str(traffic.get("interface", "replay_host-eth0")),
+            interface=str(traffic.get("interface", "rh-eth0")),
             victim_prefix=str(traffic.get("victim_prefix", "10.0.0.0/24")),
             victim_gateway=str(traffic.get("victim_gateway", "10.0.0.254")),
             victim_count=int(traffic.get("victim_count", 50)),

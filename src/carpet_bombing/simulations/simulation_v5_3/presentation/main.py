@@ -3,7 +3,30 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import sys
+from pathlib import Path
 from typing import cast
+
+
+def _ensure_mininet_importable() -> None:
+    """Expose le Mininet systeme lorsque le venv Poetry est isole."""
+
+    if importlib.util.find_spec("mininet") is not None:
+        return
+
+    for candidate in (
+        Path("/usr/lib/python3/dist-packages"),
+        Path("/usr/local/lib/python3/dist-packages"),
+    ):
+        if (candidate / "mininet").exists() and str(candidate) not in sys.path:
+            sys.path.append(str(candidate))
+
+        if importlib.util.find_spec("mininet") is not None:
+            return
+
+
+_ensure_mininet_importable()
 
 from mininet.log import setLogLevel
 

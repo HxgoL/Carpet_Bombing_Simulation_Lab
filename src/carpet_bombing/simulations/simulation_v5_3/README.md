@@ -40,10 +40,10 @@ gw cote victimes  : 10.0.0.254
 Interfaces importantes :
 
 ```text
-gw-eth0          : cote replay_host
-gw-eth1          : cote victimes, capture principale
-replay_host-eth0 : emission du replay dataset
-hX-eth0          : capture optionnelle sur victime
+gw-eth0 : cote replay_host
+gw-eth1 : cote victimes, capture principale
+rh-eth0 : interface courte de replay_host pour l'emission dataset
+hX-eth0 : capture optionnelle sur victime
 ```
 
 La configuration actuelle est dans :
@@ -129,6 +129,17 @@ Outils systeme utiles :
 sudo apt install mininet openvswitch-switch tcpdump tshark tcpreplay iperf3
 ```
 
+Si le backend `mininet` est fourni par le paquet Ubuntu `mininet`, le code
+ajoute automatiquement `/usr/lib/python3/dist-packages` au `sys.path` lorsque le
+venv Poetry ne voit pas le module Python `mininet`.
+
+Pour le backend `containernet`, installer le groupe Poetry optionnel reste
+necessaire :
+
+```bash
+poetry install --with netlab
+```
+
 ## Lancer la simulation
 
 Depuis la racine du depot :
@@ -194,11 +205,19 @@ h1 tcpdump -i h1-eth0 -w /tmp/h1_v5_3.pcap &
 Commandes utiles :
 
 ```text
+nodes
 replay_host ping -c 3 10.0.0.1
 replay_host traceroute -n 10.0.0.1
 gw tc -s qdisc show dev gw-eth1
 h1 ip route
 ```
+
+La topologie V5.3 actuelle n'a pas de noeud `a1`. L'attaquant s'appelle
+`replay_host`.
+
+Avec le backend `mininet`, les victimes sont de simples hotes reseau. Les
+endpoints HTTP FastAPI, par exemple `curl http://10.0.0.1:8000/health`, sont
+disponibles seulement avec le backend `containernet`.
 
 ## Injection Dataset
 
@@ -257,7 +276,7 @@ dataset:
   path: ../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
 
 traffic:
-  interface: replay_host-eth0
+  interface: rh-eth0
   victim_prefix: 10.0.0.0/24
   victim_gateway: 10.0.0.254
   victim_count: 50

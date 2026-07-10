@@ -66,8 +66,8 @@ class ContainernetTopologyBuilder:
     def _add_switches(self, network: Any) -> None:
         """Ajoute tous les switchs à la topologie."""
 
-        for switch in self._config.switches:
-            network.addSwitch(switch.name)
+        for index, switch in enumerate(self._config.switches, start=1):
+            network.addSwitch(switch.name, dpid=_switch_dpid(index))
 
     def _add_routers(self, network: Any) -> None:
         """Ajoute les routeurs Linux non conteneurisés."""
@@ -140,3 +140,9 @@ class ContainernetTopologyBuilder:
             network.get(link.right_node),
             **options,
         )
+
+
+def _switch_dpid(index: int) -> str:
+    """Construit un DPID OVS stable pour les noms non canoniques."""
+
+    return f"{index:016x}"

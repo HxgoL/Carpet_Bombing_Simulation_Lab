@@ -52,8 +52,8 @@ class MininetTopologyBuilder:
     def _add_switches(self, network: Mininet) -> None:
         """Ajoute tous les switchs à la topologie."""
 
-        for switch in self._config.switches:
-            network.addSwitch(switch.name)
+        for index, switch in enumerate(self._config.switches, start=1):
+            network.addSwitch(switch.name, dpid=_switch_dpid(index))
 
     def _add_routers(self, network: Mininet) -> None:
         """Ajoute les routeurs Linux à la topologie."""
@@ -119,3 +119,9 @@ class MininetTopologyBuilder:
         right_node = network.get(link.right_node)
 
         network.addLink(left_node, right_node, **options)
+
+
+def _switch_dpid(index: int) -> str:
+    """Construit un DPID OVS stable pour les noms non canoniques."""
+
+    return f"{index:016x}"
