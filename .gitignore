@@ -29,6 +29,7 @@ htmlcov/
 
 # Virtual environment
 .venv/
+.venv.broken*/
 venv/
 env/
 ENV/

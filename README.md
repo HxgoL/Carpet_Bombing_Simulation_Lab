@@ -56,6 +56,22 @@ Depuis la racine du depot :
 poetry install
 ```
 
+Sous WSL, si le depot est sur un disque monte depuis Windows, eviter de mettre
+le venv Poetry dans le dossier du projet. Windows et WSL peuvent sinon alterner
+entre `.venv/Scripts` et `.venv/bin`, puis Poetry annonce un environnement
+casse. Configurer Poetry cote WSL pour utiliser un venv externe :
+
+```bash
+poetry config virtualenvs.in-project false
+poetry config virtualenvs.path ~/.cache/pypoetry/virtualenvs
+```
+
+Le venv doit ressembler a un chemin utilisateur generique :
+
+```text
+~/.cache/pypoetry/virtualenvs/.../bin/python
+```
+
 Pour installer aussi le backend Containernet optionnel :
 
 ```bash

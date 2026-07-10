@@ -117,6 +117,17 @@ Installation Python depuis la racine du depot :
 poetry install
 ```
 
+Sous WSL, garder le venv hors du depot evite les environnements casses quand le
+projet est sur un disque monte depuis Windows. Configurer Poetry cote WSL :
+
+```bash
+poetry config virtualenvs.in-project false
+poetry config virtualenvs.path ~/.cache/pypoetry/virtualenvs
+```
+
+Le chemin retourne par `poetry env info --executable` doit donc pointer vers
+`~/.cache/pypoetry/virtualenvs/.../bin/python`, pas vers `.venv/`.
+
 Avec le backend Containernet optionnel :
 
 ```bash
@@ -246,10 +257,10 @@ replay_host <venv-python> src/carpet_bombing/simulations/simulation_v5_3/traffic
 poetry env info --executable
 ```
 
-Sur une machine Linux avec un venv local, il ressemble souvent a :
+Sur une machine Linux, il ressemble souvent a :
 
 ```text
-/path/to/Carpet_Bombing_Simulation_Lab/.venv/bin/python
+~/.cache/pypoetry/virtualenvs/.../bin/python
 ```
 
 Le YAML fourni pointe par defaut vers :
