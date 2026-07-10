@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import math
 from datetime import datetime
-from typing import Any, Iterable, cast
+from typing import Any, Iterable
 
-from dataset_injection.domain.addressing import normalize_ip
-from dataset_injection.domain.models import PacketRecord, ProtocolName
+from ...domain.addressing import normalize_ip
+from ...domain.models import PacketRecord, ProtocolName
 
 COLUMN_ALIASES = {
     "timestamp": {"timestamp", "time", "flowstarttime", "starttime"},
@@ -30,7 +30,19 @@ COLUMN_ALIASES = {
     "protocol": {"protocol", "proto"},
     "src_port": {"portsrc", "srcport", "sourceport", "sport"},
     "dst_port": {"portdst", "dstport", "destinationport", "dport"},
-    "length": {"length", "len", "packetlength", "totallength", "iplen"},
+    "length": {
+        "length",
+        "len",
+        "packetlength",
+        "totallength",
+        "iplen",
+        "totallengthoffwdpackets",
+        "totallengthofbwdpackets",
+        "packetlengthmean",
+        "averagepacketsize",
+        "maxpacketlength",
+        "minpacketlength",
+    },
     "label": {"label", "class", "attacklabel"},
 }
 

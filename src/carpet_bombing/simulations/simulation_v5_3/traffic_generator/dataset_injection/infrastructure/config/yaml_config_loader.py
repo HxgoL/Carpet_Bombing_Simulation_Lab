@@ -11,7 +11,8 @@ Idee:
 Contient:
 - load_injection_config().
 - conversions simples de types.
-- support basique des chemins Windows D:/ sous WSL via /mnt/d.
+- resolution des chemins relatifs au fichier YAML.
+- expansion de ~, des variables d'environnement et des chemins Windows sous WSL.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from typing import Any, cast
 
 import yaml
 
-from dataset_injection.domain.models import (
+from ...domain.models import (
     DatasetConfig,
     DatasetMode,
     InjectionConfig,
@@ -81,7 +82,7 @@ def _mapping(value: Any, name: str) -> dict[str, Any]:
 
 
 def _resolve_path(base_dir: Path, value: Any) -> Path:
-    text = str(value)
+    text = os.path.expandvars(os.path.expanduser(str(value)))
     windows_match = re.match(r"^([A-Za-z]):[\\/](.*)$", text)
 
     if windows_match and os.name != "nt":

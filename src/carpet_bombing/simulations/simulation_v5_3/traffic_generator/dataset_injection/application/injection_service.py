@@ -14,12 +14,12 @@ Contient:
 
 from __future__ import annotations
 
-from dataset_injection.domain.addressing import build_victim_targets, parse_ip_pool
-from dataset_injection.domain.destination_mapping import DestinationMapping
-from dataset_injection.domain.models import InjectionConfig
-from dataset_injection.infrastructure.replay.pcap_replayer import PcapReplayer
-from dataset_injection.infrastructure.replay.tabular_replayer import TabularReplayer
-from dataset_injection.infrastructure.storage.json_mapping_repository import (
+from ..domain.addressing import build_victim_targets, parse_ip_pool
+from ..domain.destination_mapping import DestinationMapping
+from ..domain.models import InjectionConfig
+from ..infrastructure.replay.pcap_replayer import PcapReplayer
+from ..infrastructure.replay.tabular_replayer import TabularReplayer
+from ..infrastructure.storage.json_mapping_repository import (
     JsonMappingRepository,
 )
 

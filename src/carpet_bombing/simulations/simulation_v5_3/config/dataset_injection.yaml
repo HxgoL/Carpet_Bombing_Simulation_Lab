@@ -1,0 +1,35 @@
+dataset:
+  mode: csv
+  # Chemin relatif a ce fichier YAML.
+  # Hypothese portable du depot local:
+  #   Stage/
+  #     Carpet_Bombing_Simulation_Lab/
+  #     DataSets/
+  path: ../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
+
+traffic:
+  interface: replay_host-eth0
+  victim_prefix: 10.0.0.0/24
+  victim_gateway: 10.0.0.254
+  victim_count: 50
+  victim_ips: []
+
+  spoof_sources: true
+  source_pool: 192.0.2.10-192.0.2.250
+
+  pps: 100
+  max_packets: 1000
+  preserve_timing: false
+  speedup: 10.0
+
+  default_src_ip: 10.0.1.1
+  default_src_port: 40000
+  default_dst_port: 8000
+  default_protocol: udp
+  max_payload_bytes: 1200
+
+  use_tcpreplay: true
+  rewrite_destinations: true
+
+mapping:
+  path: ../datasets/ip_mapping_v5_3.json

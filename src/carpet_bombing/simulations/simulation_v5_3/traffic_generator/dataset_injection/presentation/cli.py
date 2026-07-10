@@ -18,8 +18,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from dataset_injection.application.injection_service import InjectionService
-from dataset_injection.infrastructure.config.yaml_config_loader import (
+from ..application.injection_service import InjectionService
+from ..infrastructure.config.yaml_config_loader import (
     load_injection_config,
 )
 
