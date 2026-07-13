@@ -135,13 +135,16 @@ poetry env info --executable
 ## Donnees
 
 Les gros datasets et captures PCAP ne sont pas versionnes. Le fichier
-`simulation_v5_3/config/dataset_injection.yaml` utilise un chemin relatif qui
-suppose l'organisation locale suivante :
+`simulation_v5_3/config/dataset_injection.yaml` pointe par defaut vers :
 
 ```text
-Stage/
-+-- Carpet_Bombing_Simulation_Lab/
-+-- DataSets/
+src/carpet_bombing/simulations/simulation_v5_3/datasets/Portmap.csv
 ```
 
-Adapter `dataset.path` dans le YAML si les datasets sont ailleurs.
+Copier le CSV a cet emplacement ou adapter `dataset.path` dans le YAML. Le
+chemin est resolu relativement au fichier YAML ; un chemin absolu, `~` et les
+variables d'environnement sont egalement acceptes.
+
+Le convertisseur `datasets/pcap_to_packet_csv.py` n'utilise plus de dossier
+local implicite. Ses deux entrees doivent etre donnees explicitement avec
+`--normal-pcap` et `--attack-pcap`.

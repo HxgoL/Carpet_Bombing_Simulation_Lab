@@ -263,28 +263,32 @@ Sur une machine Linux, il ressemble souvent a :
 ~/.cache/pypoetry/virtualenvs/.../bin/python
 ```
 
-Le YAML fourni pointe par defaut vers :
+Le YAML fourni pointe par defaut vers le dossier de datasets de V5.3 :
 
 ```text
-../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
+../datasets/Portmap.csv
 ```
 
 Ce chemin est relatif a `config/dataset_injection.yaml` et suppose :
 
 ```text
-Stage/
-+-- Carpet_Bombing_Simulation_Lab/
-+-- DataSets/
+src/carpet_bombing/simulations/simulation_v5_3/
++-- config/
+|   +-- dataset_injection.yaml
++-- datasets/
+    +-- Portmap.csv
 ```
 
-Adapter `dataset.path` si les datasets sont ailleurs.
+Le CSV est ignore par Git : il faut le copier a cet emplacement ou adapter
+`dataset.path` si le dataset est ailleurs. Les chemins absolus, `~` et les
+variables d'environnement sont acceptes.
 
 Extrait de configuration :
 
 ```yaml
 dataset:
   mode: csv
-  path: ../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
+  path: ../datasets/Portmap.csv
 
 traffic:
   interface: rh-eth0

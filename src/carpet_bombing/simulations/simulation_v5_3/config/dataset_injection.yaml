@@ -1,11 +1,9 @@
 dataset:
   mode: csv
   # Chemin relatif a ce fichier YAML.
-  # Hypothese portable du depot local:
-  #   Stage/
-  #     Carpet_Bombing_Simulation_Lab/
-  #     DataSets/
-  path: ../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
+  # Copier le dataset non versionne dans simulation_v5_3/datasets/ ou adapter
+  # ce chemin. Les chemins absolus et la variable ~ sont aussi acceptes.
+  path: ../datasets/Portmap.csv
 
 traffic:
   interface: rh-eth0

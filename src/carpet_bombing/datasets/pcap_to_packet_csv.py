@@ -247,14 +247,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--normal-pcap",
         type=Path,
-        default=Path("handoff_doha/01_prefix_mapping/transformed_segments/normal_before_public_prefix.pcap"),
-        help="Normal-before PCAP segment.",
+        required=True,
+        help="Path to the normal-before PCAP segment.",
     )
     parser.add_argument(
         "--attack-pcap",
         type=Path,
-        default=Path("handoff_doha/01_prefix_mapping/transformed_segments/carpet_bombing_attack_100k_source_timing.pcap"),
-        help="Carpet bombing attack PCAP segment.",
+        required=True,
+        help="Path to the carpet bombing attack PCAP segment.",
     )
     parser.add_argument(
         "--output",
