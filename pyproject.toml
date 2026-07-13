@@ -2,7 +2,7 @@
 name = "carpet-bombing-simulation-lab"
 version = "0.1.0"
 description = "Experimental platform for carpet bombing DDoS detection and mitigation"
-authors = ["Hugo"]
+authors = ["Carpet Bombing Simulation Lab contributors"]
 readme = "README.md"
 packages = [
     { include = "carpet_bombing", from = "src" }

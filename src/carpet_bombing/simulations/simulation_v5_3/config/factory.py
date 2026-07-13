@@ -104,7 +104,12 @@ def build_simulation_config(
     links = (
         *(LinkSpec(**definition) for definition in CORE_LINK_DEFINITIONS),
         *(
-            LinkSpec(attacker.name, attacker.switch_name)
+            LinkSpec(
+                attacker.name,
+                attacker.switch_name,
+                left_interface=_attacker_interface_name(attacker.name),
+                left_ip_cidr=attacker.ip_cidr,
+            )
             for attacker in attackers
         ),
         *(
@@ -244,3 +249,12 @@ def _ip_without_prefix(ip_cidr: str) -> str:
     """Retourne uniquement l'adresse IP depuis une notation CIDR."""
 
     return ip_cidr.split("/", maxsplit=1)[0]
+
+
+def _attacker_interface_name(attacker_name: str) -> str:
+    """Retourne un nom d'interface valide Linux pour un attaquant."""
+
+    if attacker_name == "replay_host":
+        return "rh-eth0"
+
+    return f"{attacker_name[:8]}-eth0"

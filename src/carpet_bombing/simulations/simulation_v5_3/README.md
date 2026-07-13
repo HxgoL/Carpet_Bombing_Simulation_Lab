@@ -1,26 +1,40 @@
 # Simulation V5.3
 
 Laboratoire local Mininet/Containernet pour simuler du carpet bombing DDoS.
-La topologie V5.3 actuelle est volontairement simple.
+La V5.3 actuelle utilise une topologie volontairement simple et lisible.
 
 ```text
 replay_host -> gw -> s3 -> h1..h50
 ```
 
+## Objectif
+
+- creer un environnement local autorise pour etudier du carpet bombing DDoS ;
+- router le trafic via une gateway Linux monitorable ;
+- capturer le trafic principal sur l'interface gateway cote victimes ;
+- rejouer du trafic depuis PCAP, CSV ou Excel ;
+- spoof optionnel des IP sources pour simuler un pool de botnets ;
+- conserver un mapping JSON `original_ip -> mininet_ip`.
+
 ## Topologie
 
-- `replay_host` : machine attaquante et hote de replay dataset.
-- `gw` : gateway Linux routee entre le reseau attaquant et le reseau victimes.
-- `s3` : switch cote victimes.
-- `h1..h50` : victimes configurables depuis `config/topology_defaults.py`.
+Noeuds :
+
+```text
+replay_host : attaquant et hote de replay dataset
+gw          : gateway Linux avec routage IPv4
+s_attack    : switch cote attaquant
+s3          : switch cote victimes
+h1..h50     : victimes configurables
+```
 
 Reseaux :
 
 ```text
 attaquant : 10.0.1.0/24
 victimes  : 10.0.0.0/24
-gateway attaquant : 10.0.1.254
-gateway victimes  : 10.0.0.254
+gw cote attaquant : 10.0.1.254
+gw cote victimes  : 10.0.0.254
 ```
 
 Interfaces importantes :
@@ -28,41 +42,116 @@ Interfaces importantes :
 ```text
 gw-eth0 : cote replay_host
 gw-eth1 : cote victimes, capture principale
+rh-eth0 : interface courte de replay_host pour l'emission dataset
 hX-eth0 : capture optionnelle sur victime
 ```
 
-La config actuelle cree 50 victimes et choisit 15 victimes monitorees avec une
-seed fixe (`MONITORED_VICTIM_RANDOM_SEED = 53`) pour garder des executions
-reproductibles.
+La configuration actuelle est dans :
+
+```text
+config/topology_defaults.py
+```
+
+Valeurs actuelles :
+
+```text
+victimes actives       : 50
+victimes monitorees    : 15
+seed monitoring sample : 53
+prefixe cible          : 10.0.0.0/24
+monitor prefixe        : gw sur gw-eth1
+```
+
+## Architecture du code
+
+```text
+simulation_v5_3/
++-- main.py
++-- application/              orchestration independante Mininet/Containernet
++-- config/                   constantes et factory de configuration
++-- domain/                   modeles purs
++-- infrastructure/
+|   +-- mininet/              backend Mininet
+|   +-- containernet/         backend Containernet
+|   +-- docker/               image FastAPI pour victimes Docker
++-- monitoring/               host_monitor et prefix_monitor
++-- services/fastapi_server/  service embarque dans les victimes Containernet
++-- traffic_generator/        trafic normal, attaques et injection dataset
++-- pcaps/                    captures generees localement
+```
+
+Le module d'injection dataset est decoupe en couches :
+
+```text
+traffic_generator/dataset_injection/
++-- presentation/             CLI
++-- application/              cas d'utilisation d'injection
++-- domain/                   modeles, adressage, mapping pur
++-- infrastructure/           YAML, CSV/Excel, Scapy, tcpreplay, JSON
+```
 
 ## Prerequis
 
-- Linux avec privileges root.
-- Python 3.12.
-- Mininet pour le backend `mininet`.
-- Containernet, Docker et Open vSwitch pour le backend `containernet`.
-- `tcpdump` pour les captures.
-- `scapy` pour le trafic et le monitoring.
+Communs :
 
-Installation Python conseillee :
+- Linux ou WSL ;
+- Python 3.12 ;
+- privileges root pour Mininet/Containernet ;
+- `tcpdump` pour les captures ;
+- `scapy`, `pyyaml`, `pandas` pour l'injection dataset.
+
+Backend Mininet :
+
+- Mininet ;
+- Open vSwitch.
+
+Backend Containernet :
+
+- Docker ;
+- Containernet ;
+- Open vSwitch.
+
+Installation Python depuis la racine du depot :
+
+```bash
+poetry install
+```
+
+Sous WSL, garder le venv hors du depot evite les environnements casses quand le
+projet est sur un disque monte depuis Windows. Configurer Poetry cote WSL :
+
+```bash
+poetry config virtualenvs.in-project false
+poetry config virtualenvs.path ~/.cache/pypoetry/virtualenvs
+```
+
+Le chemin retourne par `poetry env info --executable` doit donc pointer vers
+`~/.cache/pypoetry/virtualenvs/.../bin/python`, pas vers `.venv/`.
+
+Avec le backend Containernet optionnel :
 
 ```bash
 poetry install --with netlab
 ```
 
-Pour l'injection dataset CSV/Excel, prevoir aussi :
+Outils systeme utiles :
 
 ```bash
-poetry add scapy pyyaml pandas openpyxl
+sudo apt install mininet openvswitch-switch tcpdump tshark tcpreplay iperf3
 ```
 
-Pour le replay PCAP natif :
+Si le backend `mininet` est fourni par le paquet Ubuntu `mininet`, le code
+ajoute automatiquement `/usr/lib/python3/dist-packages` au `sys.path` lorsque le
+venv Poetry ne voit pas le module Python `mininet`.
+
+Pour le backend `containernet`, installer le groupe Poetry optionnel reste
+necessaire :
 
 ```bash
-sudo apt install tcpreplay
+poetry install --with netlab
 ```
 
-## Lancement
+## Lancer la simulation
 
 Depuis la racine du depot :
 
@@ -102,59 +191,107 @@ sudo env PATH="$PATH" "$VENV_PYTHON" \
   --fragment-mode manual
 ```
 
+Options principales :
+
+```text
+--backend          mininet | containernet
+--auto-scenario    normal | single_target | carpet
+--duration         duree totale du scenario
+--attack-duration  duree de l'attaque
+--warmup           trafic normal avant attaque
+--pps              paquets par seconde
+--protocol         icmp | udp | tcp_syn | dns_amp | mixed
+--fragment-mode    manual | auto | none
+```
+
 ## Captures
 
-Capture principale sur la gateway cote victimes :
+Dans la CLI Mininet/Containernet :
 
 ```text
-gw tcpdump -i gw-eth1 -w /tmp/gw_victims_v5_3.pcap
+gw tcpdump -i gw-eth1 -w /tmp/gw_victims_v5_3.pcap &
+h1 tcpdump -i h1-eth0 -w /tmp/h1_v5_3.pcap &
 ```
 
-Capture optionnelle sur une victime :
+Commandes utiles :
 
 ```text
-h1 tcpdump -i h1-eth0 -w /tmp/h1_v5_3.pcap
-```
-
-Commandes utiles dans la CLI :
-
-```text
+nodes
 replay_host ping -c 3 10.0.0.1
 replay_host traceroute -n 10.0.0.1
 gw tc -s qdisc show dev gw-eth1
 h1 ip route
 ```
 
+La topologie V5.3 actuelle n'a pas de noeud `a1`. L'attaquant s'appelle
+`replay_host`.
+
+Avec le backend `mininet`, les victimes sont de simples hotes reseau. Les
+endpoints HTTP FastAPI, par exemple `curl http://10.0.0.1:8000/health`, sont
+disponibles seulement avec le backend `containernet`.
+
 ## Injection Dataset
 
-Le script attendu est :
+Configuration :
 
 ```text
-traffic_generator/dataset_injection.py
+config/dataset_injection.yaml
 ```
 
-Verifier d'abord qu'il existe dans la version locale. S'il n'existe pas encore,
-ajouter ce module avant d'utiliser les commandes ci-dessous.
+Point d'entree :
+
+```text
+traffic_generator/dataset_injection/
+```
 
 Lancement depuis la CLI Mininet/Containernet :
 
 ```text
 gw tcpdump -i gw-eth1 -w /tmp/gw_dataset_v5_3.pcap &
-replay_host python3 src/carpet_bombing/simulations/simulation_v5_3/traffic_generator/dataset_injection.py --config src/carpet_bombing/simulations/simulation_v5_3/config/dataset_injection.yaml
+replay_host <venv-python> src/carpet_bombing/simulations/simulation_v5_3/traffic_generator/dataset_injection --config src/carpet_bombing/simulations/simulation_v5_3/config/dataset_injection.yaml
 ```
 
-Exemple YAML complet :
+`<venv-python>` est le chemin retourne par :
+
+```bash
+poetry env info --executable
+```
+
+Sur une machine Linux, il ressemble souvent a :
+
+```text
+~/.cache/pypoetry/virtualenvs/.../bin/python
+```
+
+Le YAML fourni pointe par defaut vers :
+
+```text
+../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
+```
+
+Ce chemin est relatif a `config/dataset_injection.yaml` et suppose :
+
+```text
+Stage/
++-- Carpet_Bombing_Simulation_Lab/
++-- DataSets/
+```
+
+Adapter `dataset.path` si les datasets sont ailleurs.
+
+Extrait de configuration :
 
 ```yaml
 dataset:
   mode: csv
-  path: D:/Cours/EIDD/S8/Stage/DataSets/DataSet1/test_features.csv
+  path: ../../../../../../DataSets/CICDDoS2019/03-11/Portmap.csv
 
 traffic:
-  interface: replay_host-eth0
+  interface: rh-eth0
   victim_prefix: 10.0.0.0/24
   victim_gateway: 10.0.0.254
   victim_count: 50
+  victim_ips: []
 
   spoof_sources: true
   source_pool: 192.0.2.10-192.0.2.250
@@ -171,29 +308,64 @@ traffic:
   max_payload_bytes: 1200
 
   use_tcpreplay: true
-  rewrite_pcap: false
+  rewrite_destinations: true
 
 mapping:
-  path: src/carpet_bombing/simulations/simulation_v5_3/datasets/ip_mapping_v5_3.json
+  path: ../datasets/ip_mapping_v5_3.json
 ```
 
-Pour un PCAP :
+Modes supportes :
 
-```yaml
-dataset:
-  mode: pcap
-  path: D:/Cours/EIDD/S8/Stage/DataSets/example.pcap
+```text
+pcap  : replay PCAP avec tcpreplay si possible, sinon Scapy
+csv   : lecture streaming CSV puis generation Scapy
+excel : lecture via pandas puis generation Scapy
 ```
 
-Le module dataset doit :
+Regles importantes :
 
-- utiliser `tcpreplay` en mode PCAP si disponible ;
-- lire CSV/Excel avec les colonnes `timestamp`, `ip.src`, `ip.dst`, `protocol`,
-  ports, `length`, `label` si presentes ;
-- generer les paquets avec Scapy ;
-- reecrire les destinations vers `10.0.0.1..10.0.0.50` ;
-- optionnellement changer les IP sources depuis `source_pool` ;
-- conserver `original_ip -> mininet_ip` dans le JSON de mapping.
+- `rewrite_destinations: true` reecrit les destinations vers les victimes
+  Mininet et force le replay Scapy.
+- `rewrite_destinations: false` autorise le PCAP brut via `tcpreplay`.
+- `spoof_sources: true` choisit les sources dans `source_pool`.
+- le mapping `original_ip -> mininet_ip` est ecrit dans `mapping.path`.
+
+Colonnes CSV/Excel reconnues si presentes :
+
+```text
+timestamp / time / FlowStartTime / StartTime
+Source IP / ip.src / src_ip
+Destination IP / ip.dst / dst_ip
+Protocol
+Source Port
+Destination Port
+Length ou champs proches CICDDoS
+Label
+```
+
+`DataSet1/test_features.csv` n'est pas un bon fichier de replay direct : il
+contient des features agregees par fenetre, pas des IP source/destination par
+flux ou paquet.
+
+## Tests
+
+Depuis la racine du depot :
+
+```bash
+poetry run pytest
+```
+
+Tests V5.3 seuls :
+
+```bash
+poetry run pytest tests/simulation_v5_3 -v
+```
+
+Derniere verification locale :
+
+```text
+30 passed
+```
 
 ## Nettoyage
 
